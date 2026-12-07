@@ -227,7 +227,10 @@ ENV QITS_SPEECH_PYTHON=/usr/bin/python3.12
 
 # One port for both route stacks — /stt/api/** (JAX-RS) and /stt/q/** (openapi, swagger-ui) are two
 # prefixes on one listener, not two listeners.
-EXPOSE 8080
+# 8080: plain HTTP, where the edge proxies and the deployer probes health. 443: TLS with the
+# platform certificate, once the deployer hands it over (tls: wildcard, qits-3260). uid 1001 may
+# bind 443: Docker sets net.ipv4.ip_unprivileged_port_start=0 in the container.
+EXPOSE 8080 443
 USER 1001
 
 # Quarkus binds 127.0.0.1 outside dev mode, which inside a container means nothing can reach it —

@@ -8,3 +8,7 @@ userflows: qits-stt
 contracts:
   application: qits-stt
   golden-masters: { from: golden-masters/, packages: [maven, npm] }
+  # The pact this service writes as a consumer, flat in `pacts/` (qits-3260): what
+  # qits-ingress-core's gate asks qits-idp-service (contracts/consumer/IdpPactTest).
+  pacts:
+    qits-idp-service: { packages: [maven] }

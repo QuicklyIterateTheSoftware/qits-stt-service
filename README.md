@@ -108,6 +108,43 @@ The host running this needs `python3` with `venv`, a C toolchain-free wheel path
 outbound access to PyPI and the Hugging Face hub. A deployment that cannot reach either must
 pre-seed `qits.speech.home` with a built venv and a warm HF cache.
 
+## Direct ingress (qits-3260)
+
+`stt.qits.<domain>` is served by the private edge today. With `qits-ingress-core` the service takes
+its callers itself, so the edge can leave. Two switches, one release each:
+
+| `deployments.yml` | What happens |
+| --- | --- |
+| no `tls` key | Plain HTTP on 8080 behind the edge, no gate. |
+| `tls: wildcard` (now) | The deployer hands over the platform certificate. At run time the library turns on TLS on 443 (`certificate_reload: restart`), the gate on 8080 and 443, the session gate on its paths, CORS, 421 for a TLS request to another name, and a 5 s shutdown delay. The edge still owns the name and proxies to 8080 with a bearer, which the gate accepts. |
+| `tls: wildcard` and `ingress: direct` | The cutover: qits-dns points the name at the service. Nothing changes inside it. |
+
+**The gate** accepts a `qits-platform` JWT, a `qits_tok_` (as a bearer or a Basic password,
+introspected at idp with this service's own idp client), `Basic oauth2:<JWT>` and a Basic client id
+and secret. The route always sees `Authorization: Bearer <JWT>`, so `@RolesAllowed` judges as
+before. Without a credential only `/stt/q/health/*` answers; anything else is 401. If idp cannot be
+reached, the answer is 503.
+
+**No anonymous path; session paths for swagger-ui.** `/stt/q/swagger-ui` and `/stt/q/openapi` open
+with the `qits-session` cookie alone, as the edge let them. The API needs a bearer.
+
+**What the native image resolves.** A native image reads `application.properties` at ordinal 0;
+the JVM build at 250. A line there for one of the library's keys could hold in every test and not
+ship. `NativeConfigResolutionTest` resolves the configuration the way the native image does and
+fails on such a line.
+
+**Callers, proven on 8080 and 443** (`ingress/IngressCallersTest`). No deployed component calls stt
+today; qits-projects-frontend's dictation is not deployed. The tests prove what any caller would
+send: a page under the domain with a person's JWT (preflight and request, with CORS), a
+`qits_tok_` introspected at idp, a `qits:system` bearer (passes the gate, 403 from the route), a
+4 MB body through the gate, a signed-in browser on swagger-ui, and the deployer's anonymous probe.
+
+The gate's idp calls are in `pacts/qits-stt-service_qits-idp-service.json` (`IdpPactTest`), made by
+the library's own `IdpCalls` in `IngressIdpPactTest`.
+
+**Revert:** delete `tls: wildcard`, or set `QITS_INGRESS_TLS_ENABLED=false` with `qits deployments
+settings set` and deploy again.
+
 ## What is deliberately *not* here
 
 - **The recorder.** The browser side (WAV segmentation at pauses, the live transcript UI) is
