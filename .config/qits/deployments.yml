@@ -36,16 +36,13 @@ health_path: /stt/q/health/ready
 # generation the service held on 2026-12-02; raise it if the service restarts on OOM.
 memory: 256m
 
-# The speech API still has no browser surface of its own, so it still has no navigation entry. But
-# it is no longer reached only by the edge's cross-host path routing — that is being removed. It now
-# has its own host, stt.<domain>, and the workspaces and projects SPAs call it cross-origin there;
-# the edge answers the CORS preflight.
+# The speech API has no browser surface of its own. It has its own host, stt.<domain>, and the SPAs
+# call it cross-origin there; its own ingress gate answers the CORS preflight.
 routes: /stt
 host: stt
 
 # Where the browsable API document lives: swagger-ui under this service's non-application
-# root, which sits under the primary route above. The shell's Api Docs viewer reads it off
-# /main-navigation and frames it for this repository.
+# root, which sits under the primary route above.
 api-docs: /stt/q/swagger-ui
 
 # THE SPEECH HOME'S VOLUME (qits-1391): the venv and the ~700 MB model cache the image points
@@ -60,8 +57,8 @@ volumes: private:data:/data
 # stores the secret and injects QITS_RESOURCE_IDP_URL, QITS_RESOURCE_IDP_CLIENT_ID and
 # QITS_RESOURCE_IDP_CLIENT_SECRET, which the `qits` oidc client in application.properties reads. It
 # is the bearer qits-telemetry-core attaches to every OTLP export, now that this service ships its
-# telemetry to qits-observability's edge host, where the edge refuses an anonymous request (epic
-# qits-428). Validating the bearers callers present needs no resource; presenting one does.
+# telemetry to qits-observability's own host, observability.qits.<domain>, whose gate refuses an
+# anonymous request (epic qits-428). Validating the bearers callers present needs no resource; presenting one does.
 resources: idp:client
 
 # PRIVATE EXPOSURE (qits-1978): the deployer puts this service on the encrypted `qits-private`
@@ -79,7 +76,6 @@ exposure: private
 tls: wildcard
 # DIRECT (qits-3289): callers reach this service directly, at its own address on the private
 # network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
-# Back to the edge: remove this line and release.
 ingress: direct
 # certificate_reload: memory (qits-3258): the service starts from the deployer's files, then
 # qits-certificates-client fetches each new certificate from qits-certificates and serves it from the
