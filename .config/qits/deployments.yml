@@ -64,10 +64,9 @@ volumes: private:data:/data
 # qits-428). Validating the bearers callers present needs no resource; presenting one does.
 resources: idp:client
 
-# PRIVATE EXPOSURE (qits-1978, the private-edge pilot): the deployer puts this service on the
-# encrypted `qits-private` overlay alone, so only `qits-edge-private` serves `stt.qits.<domain>`:
-# through the WireGuard tunnel for enrolled peers, and over the overlay for host containers. The
-# public edge withdraws the vhost and answers 404. That is safe because this service reads no
+# PRIVATE EXPOSURE (qits-1978): the deployer puts this service on the encrypted `qits-private`
+# overlay alone, and it serves `stt.qits.<domain>` itself: through the WireGuard tunnel for
+# enrolled peers, and over the overlay for host containers. That is safe because this service reads no
 # database and no event stream, and every outbound call (idp, observability, HuggingFace, PyPI)
 # goes out by public name through docker's gateway. Revert: delete this line and release. The
 # deployer's network-drift check then recreates the service back on `qits-net`.
@@ -75,8 +74,7 @@ exposure: private
 
 # Direct ingress, release A (qits-3260): the deployer hands the service the platform certificate
 # (QITS_TLS_CERT_FILE, QITS_TLS_KEY_FILE, QITS_SERVED_HOSTS), and qits-ingress-core turns on TLS on
-# 443 and the gate on 8080 and 443. The edge still owns the name and proxies to 8080 with a bearer,
-# which the gate accepts. The cutover is a later release with `ingress: direct`. Revert: delete these
+# 443 and the gate on 8080 and 443. Callers reach 443 directly (`ingress: direct`, below). Revert: delete these
 # two lines, or set QITS_INGRESS_TLS_ENABLED=false with `qits deployments settings set`.
 tls: wildcard
 # DIRECT (qits-3289): callers reach this service directly, at its own address on the private
