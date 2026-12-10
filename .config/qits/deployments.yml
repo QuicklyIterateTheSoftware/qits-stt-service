@@ -36,16 +36,13 @@ health_path: /stt/q/health/ready
 # generation the service held on 2026-12-02; raise it if the service restarts on OOM.
 memory: 256m
 
-# The speech API still has no browser surface of its own, so it still has no navigation entry. But
-# it is no longer reached only by the edge's cross-host path routing — that is being removed. It now
-# has its own host, stt.<domain>, and the workspaces and projects SPAs call it cross-origin there;
-# the edge answers the CORS preflight.
+# The speech API has no browser surface of its own. It has its own host, stt.<domain>, and the SPAs
+# call it cross-origin there; its own ingress gate answers the CORS preflight.
 routes: /stt
 host: stt
 
 # Where the browsable API document lives: swagger-ui under this service's non-application
-# root, which sits under the primary route above. The shell's Api Docs viewer reads it off
-# /main-navigation and frames it for this repository.
+# root, which sits under the primary route above.
 api-docs: /stt/q/swagger-ui
 
 # THE SPEECH HOME'S VOLUME (qits-1391): the venv and the ~700 MB model cache the image points
@@ -60,28 +57,25 @@ volumes: private:data:/data
 # stores the secret and injects QITS_RESOURCE_IDP_URL, QITS_RESOURCE_IDP_CLIENT_ID and
 # QITS_RESOURCE_IDP_CLIENT_SECRET, which the `qits` oidc client in application.properties reads. It
 # is the bearer qits-telemetry-core attaches to every OTLP export, now that this service ships its
-# telemetry to qits-observability's edge host, where the edge refuses an anonymous request (epic
-# qits-428). Validating the bearers callers present needs no resource; presenting one does.
+# telemetry to qits-observability's own host, observability.qits.<domain>, whose gate refuses an
+# anonymous request (epic qits-428). Validating the bearers callers present needs no resource; presenting one does.
 resources: idp:client
 
-# PRIVATE EXPOSURE (qits-1978, the private-edge pilot): the deployer puts this service on the
-# encrypted `qits-private` overlay alone, so only `qits-edge-private` serves `stt.qits.<domain>`:
-# through the WireGuard tunnel for enrolled peers, and over the overlay for host containers. The
-# public edge withdraws the vhost and answers 404. That is safe because this service reads no
+# PRIVATE EXPOSURE (qits-1978): the deployer puts this service on the encrypted `qits-private`
+# overlay alone, and it serves `stt.qits.<domain>` itself: through the WireGuard tunnel for
+# enrolled peers, and over the overlay for host containers. That is safe because this service reads no
 # database and no event stream, and every outbound call (idp, observability, HuggingFace, PyPI)
 # goes out by public name through docker's gateway. Revert: delete this line and release. The
 # deployer's network-drift check then recreates the service back on `qits-net`.
 exposure: private
 
-# Direct ingress, release A (qits-3260): the deployer hands the service the platform certificate
+# Direct ingress (qits-3260): the deployer hands the service the platform certificate
 # (QITS_TLS_CERT_FILE, QITS_TLS_KEY_FILE, QITS_SERVED_HOSTS), and qits-ingress-core turns on TLS on
-# 443 and the gate on 8080 and 443. The edge still owns the name and proxies to 8080 with a bearer,
-# which the gate accepts. The cutover is a later release with `ingress: direct`. Revert: delete these
+# 443 and the gate on 8080 and 443. Callers reach 443 directly (`ingress: direct`, below). Revert: delete these
 # two lines, or set QITS_INGRESS_TLS_ENABLED=false with `qits deployments settings set`.
 tls: wildcard
 # DIRECT (qits-3289): callers reach this service directly, at its own address on the private
 # network, through the WireGuard gateway or from the overlay. The edges no longer serve the name.
-# Back to the edge: remove this line and release.
 ingress: direct
 # certificate_reload: memory (qits-3258): the service starts from the deployer's files, then
 # qits-certificates-client fetches each new certificate from qits-certificates and serves it from the

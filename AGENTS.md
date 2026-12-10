@@ -42,7 +42,7 @@ split package:
 
 In the monorepo *both* halves lived under `eu.wohlben.qits.domain.speech` — the controller too. The
 `domain.`/`.speech` segments are gone; `stt` is the context name everywhere, matching the repo and
-the `/stt` path segment the platform edge routes on.
+the `/stt` path segment the service serves under.
 
 New ids are UUIDv7: mint them with `eu.wohlben.qits.id.Ids.newId()`; a SQL backfill that mints ids
 uses `uuidv7()`. `UUID.randomUUID()` only for secrets, nonces or kept prefixes, under `@RandomUuid`
@@ -87,7 +87,7 @@ adding a datasource is not a routine change in this repo.
 carries the same `quarkus-oidc` tenant every other qits-auth-core service does: the
 `quarkus.oidc.*` block in `service/src/main/resources/application.properties` — tenant on in a
 deployment and off under `%dev`/`%test`, bearer only (`application-type=service`), discovery at
-`https://idp.qits.${QITS_DOMAIN}/idp` (the idp through the edge, never a wire alias — owner ruling on
+`https://idp.qits.${QITS_DOMAIN}/idp` (the idp at its own host, never a wire alias — owner ruling on
 qits-533), keys fetched by `kid` on the first bearer rather than at boot, and the one platform
 audience `qits-platform`. The token's `groups` become the identity's roles. Validating a token
 needs no idp client of this service's own.
@@ -96,9 +96,9 @@ needs no idp client of this service's own.
 commissions this application's own qits-idp service client, injected as `QITS_RESOURCE_IDP_URL` /
 `_CLIENT_ID` / `_CLIENT_SECRET`, and the named oidc client `quarkus.oidc-client.qits` mints a
 `qits:system` bearer from it by client credentials. Its one reader is qits-telemetry-core, whose
-OTLP exporters attach it to every export: telemetry goes to qits-observability at its edge host,
+OTLP exporters attach it to every export: telemetry goes to qits-observability at its own host,
 `https://observability.qits.<QITS_DOMAIN>/observability/api/otel` (the module's default for
-`qits.telemetry.endpoint`), and the edge refuses an anonymous POST. `qits.observability.url` and
+`qits.telemetry.endpoint`), and its gate refuses an anonymous POST. `qits.observability.url` and
 `quarkus.otel.exporter.otlp.*` are gone. The client is off under `%dev`/`%test`;
 `telemetry/QitsClientMintTest` runs the mint through it against a stand-in token endpoint, and
 `telemetry/OtelLogConfigTest` pins the exporter keys. No pact: this repository writes no consumer
@@ -156,7 +156,7 @@ download. Keep the fakes.
 
 ### The provider golden masters
 
-`service/src/test/java/eu/wohlben/qits/stt/contracts/` follows qits-edge-service and
+`service/src/test/java/eu/wohlben/qits/stt/contracts/` follows qits-edge-service (now retired) and
 qits-observability-service (ticket qits-1935). `GoldenMasterRecordingTest` records
 `golden-masters/` (provider `qits-stt`, state `a resident speech engine`, operation `transcribe`),
 which `.config/qits/release.yml` publishes as `eu.wohlben.qits:qits-stt-golden-masters` and
