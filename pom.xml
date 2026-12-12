@@ -98,7 +98,7 @@
              are pacted with qits-pact-consumer against qits-idp's golden masters. -->
         <qits.service-mock.version>2026.1130.221817</qits.service-mock.version>
         <qits.pact-consumer.version>2026.1205.2328</qits.pact-consumer.version>
-        <qits.idp-golden-masters.version>2026.1209.123506</qits.idp-golden-masters.version>
+        <qits.idp-golden-masters.version>2026.1211.202737</qits.idp-golden-masters.version>
         <!-- qits-certificates-client (qits-3258): the public certificate held in memory, fetched
              from qits-certificates and served per handshake, so a new one needs no restart. Test
              scope: qits-certificates' golden masters, which its consumer pact is built from. -->
